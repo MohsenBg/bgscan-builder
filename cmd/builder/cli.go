@@ -14,20 +14,19 @@ const (
 	ModeRelease = "release"
 )
 
-// Config aggregates the validated configuration state required to run
-// the multi-architecture builder routines.
+// Config is the validated CLI state for a builder run.
 type Config struct {
-	Mode       string
-	Platforms  []platform.Info
-	ProjectDir string
-	DestDir    string
-	NDKDir     string
-	Version    string
-	Verbose    bool
+	Mode              string
+	Platforms         []platform.Info
+	ProjectDir        string
+	DestDir           string
+	NDKDir            string
+	Version           string
+	SlipstreamVersion string
+	Verbose           bool
 }
 
-// ParseCLI evaluates incoming os.Args arguments to determine the execution
-// context, delegating work to subcommand parsers.
+// ParseCLI parses os.Args into a Config.
 func ParseCLI() (*Config, error) {
 	if len(os.Args) < 2 {
 		printUsage()
@@ -53,7 +52,6 @@ func ParseCLI() (*Config, error) {
 	return nil, nil // unreachable
 }
 
-// printUsage prints top-level usage information for the builder CLI.
 func printUsage() {
 	fmt.Fprint(os.Stderr, `bgscan-builder — multi-architecture build tool
 
@@ -68,7 +66,6 @@ Run 'bgscan-builder <subcommand> -h' for subcommand-specific flags.
 `)
 }
 
-// parseSetupDev sets up configuration parameters for the local development profile.
 func parseSetupDev() (*Config, error) {
 	fs := flag.NewFlagSet(ModeDev, flag.ExitOnError)
 	fs.Usage = func() {
@@ -82,6 +79,7 @@ Flags:
 	}
 
 	projectDir := fs.String("project-dir", "", "Path to the bgscan project")
+	slipstreamVersion := fs.String("slipstream-version", "latest", "Slipstream library version (tag e.g. v0.1.2, or latest)")
 	verbose := fs.Bool("verbose", false, "Enable debug logging")
 
 	if err := fs.Parse(os.Args[2:]); err != nil {
@@ -93,19 +91,18 @@ Flags:
 	}
 
 	cfg := &Config{
-		Mode:       ModeDev,
-		Platforms:  []platform.Info{platform.Detect()},
-		ProjectDir: *projectDir,
-		DestDir:    filepath.Join(*projectDir, "dist"),
-		Verbose:    *verbose,
+		Mode:              ModeDev,
+		Platforms:         []platform.Info{platform.Detect()},
+		ProjectDir:        *projectDir,
+		DestDir:           filepath.Join(*projectDir, "dist"),
+		SlipstreamVersion: *slipstreamVersion,
+		Verbose:           *verbose,
 	}
 
 	resolvePaths(cfg)
 	return cfg, nil
 }
 
-// parseRelease handles command flag structures for generating formal
-// multi-platform software distribution units.
 func parseRelease() (*Config, error) {
 	fs := flag.NewFlagSet(ModeRelease, flag.ExitOnError)
 	fs.Usage = func() {
@@ -129,6 +126,7 @@ Flags:
 	projectDir := fs.String("project-dir", "", "Path to the bgscan project")
 	ndkDir := fs.String("ndk-dir", "", "Android NDK root directory")
 	version := fs.String("version", "dev", "Build version to embed in binary (e.g. v1.0.0)")
+	slipstreamVersion := fs.String("slipstream-version", "latest", "Slipstream library version (tag e.g. v0.1.2, or latest)")
 	verbose := fs.Bool("verbose", false, "Enable debug logging")
 
 	if err := fs.Parse(os.Args[2:]); err != nil {
@@ -143,13 +141,14 @@ Flags:
 	}
 
 	cfg := &Config{
-		Mode:       ModeRelease,
-		Platforms:  resolvePlatforms(*targetOS, *targetArch),
-		DestDir:    *destDir,
-		NDKDir:     *ndkDir,
-		Version:    *version,
-		ProjectDir: *projectDir,
-		Verbose:    *verbose,
+		Mode:              ModeRelease,
+		Platforms:         resolvePlatforms(*targetOS, *targetArch),
+		DestDir:           *destDir,
+		NDKDir:            *ndkDir,
+		Version:           *version,
+		SlipstreamVersion: *slipstreamVersion,
+		ProjectDir:        *projectDir,
+		Verbose:           *verbose,
 	}
 
 	if len(cfg.Platforms) == 0 {
@@ -164,8 +163,7 @@ Flags:
 	return cfg, nil
 }
 
-// resolvePlatforms maps a user-supplied os/arch pair (or "all") to concrete
-// platform targets.
+// resolvePlatforms maps an os/arch pair (or "all") to concrete targets.
 func resolvePlatforms(osName, archName string) []platform.Info {
 	allBuilds := platform.GetAllBuilds()
 
@@ -196,8 +194,7 @@ func resolvePlatforms(osName, archName string) []platform.Info {
 	}
 }
 
-// requiresAndroidNDK scans requested platforms to see if an Android CGO
-// toolchain lookup is required.
+// requiresAndroidNDK reports whether any target needs the NDK toolchain.
 func requiresAndroidNDK(platforms []platform.Info) bool {
 	for _, p := range platforms {
 		if p.OS == platform.Android {
@@ -207,16 +204,14 @@ func requiresAndroidNDK(platforms []platform.Info) bool {
 	return false
 }
 
-// resolvePaths ensures destination paths resolve to fully
-// qualified absolute file-system directories.
+// resolvePaths makes the config's directories absolute.
 func resolvePaths(cfg *Config) {
 	cfg.DestDir = absPath(cfg.DestDir)
 	cfg.ProjectDir = absPath(cfg.ProjectDir)
 	cfg.NDKDir = absPath(cfg.NDKDir)
 }
 
-// absPath returns the absolute form of p, leaving it untouched when
-// empty or unresolvable.
+// absPath returns the absolute form of p, or p itself when empty.
 func absPath(p string) string {
 	if p == "" {
 		return p

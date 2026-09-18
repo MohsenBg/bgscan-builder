@@ -14,7 +14,7 @@ import (
 	"bgscan-builder/internal/ui"
 )
 
-// Version is set at build time via -ldflags "-X main.Version=vx.x.x"
+// Version is set at build time: -ldflags "-X main.Version=vx.x.x".
 var Version = "dev"
 
 var platformName = map[platform.Info]string{
@@ -51,8 +51,6 @@ func main() {
 	}
 	u.Brand(Version, mode)
 
-	// Ctrl+C cancels the running operation, allowing temporary files to be
-	// cleaned up before exit.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -70,8 +68,6 @@ func main() {
 	}
 }
 
-// BuildAllPlatforms executes cross-compilation and downloads core dependencies
-// for all targeted architectures.
 func BuildAllPlatforms(ctx context.Context, u *ui.UI, cfg Config) error {
 	if len(cfg.Platforms) == 0 {
 		return fmt.Errorf("no target platforms specified in configuration")
@@ -94,18 +90,34 @@ func BuildAllPlatforms(ctx context.Context, u *ui.UI, cfg Config) error {
 			return fmt.Errorf("failed to create directory for platform %s: %w", dirName, err)
 		}
 
-		if err := compiler.New().Build(platformInfo, dest, cfg.ProjectDir, cfg.NDKDir, cfg.Version); err != nil {
+		if err := compiler.New().Build(
+			platformInfo,
+			dest,
+			cfg.ProjectDir,
+			cfg.NDKDir,
+			cfg.Version,
+		); err != nil {
 			return fmt.Errorf("build aborted due to compilation failure on %s: %w", dirName, err)
 		}
 		u.Success(fmt.Sprintf("compiled %s", dirName))
 
 		destAssetsDir := filepath.Join(dest, "assets")
 
-		if err := processSlipstream(ctx, u, platformInfo, destAssetsDir); err != nil {
+		if err := processSlipstream(
+			ctx,
+			u,
+			platformInfo,
+			destAssetsDir,
+			cfg.SlipstreamVersion,
+		); err != nil {
 			return fmt.Errorf("failed fetching Slipstream for platform %s: %w", dirName, err)
 		}
 
-		summary = append(summary, ui.Row{Target: dirName, Status: "done", OK: true})
+		summary = append(summary, ui.Row{
+			Target: dirName,
+			Status: "done",
+			OK:     true,
+		})
 	}
 
 	u.Summary("summary", summary)
@@ -114,6 +126,7 @@ func BuildAllPlatforms(ctx context.Context, u *ui.UI, cfg Config) error {
 
 func RunSetupDev(ctx context.Context, u *ui.UI, cfg Config) error {
 	u.Info("preparing dev workspace")
+
 	if err := compiler.New().PrepareDevProjectFiles(cfg.ProjectDir); err != nil {
 		return fmt.Errorf("dev prep failed: %w", err)
 	}
@@ -123,7 +136,13 @@ func RunSetupDev(ctx context.Context, u *ui.UI, cfg Config) error {
 		return fmt.Errorf("create assets dir: %w", err)
 	}
 
-	if err := processSlipstream(ctx, u, platform.Detect(), assetsDir); err != nil {
+	if err := processSlipstream(
+		ctx,
+		u,
+		platform.Detect(),
+		assetsDir,
+		cfg.SlipstreamVersion,
+	); err != nil {
 		return fmt.Errorf("slipstream setup failed: %w", err)
 	}
 
