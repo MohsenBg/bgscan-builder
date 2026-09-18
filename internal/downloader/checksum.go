@@ -9,14 +9,13 @@ import (
 	"strings"
 )
 
-const dependencyRepo = "MohsenBg/dep-bgscan"
+const slipstreamRepo = "MohsenBg/slipstream-rust"
 
-// ErrChecksumUnavailable reports that no checksum could be resolved for a
-// release asset: the checksum file is missing or does not list the asset.
+// ErrChecksumUnavailable reports a missing checksum entry for a release asset.
 var ErrChecksumUnavailable = errors.New("checksum unavailable for release asset")
 
-// FetchChecksum retrieves the SHA-256 checksum for the given asset filename
-// from the repository's release checksum.txt.
+// FetchChecksum reads the SHA-256 checksum for filename from the release's
+// checksum.txt.
 func (c *client) FetchChecksum(ctx context.Context, repoURL, filename, version string) (string, error) {
 	cleanRepo := strings.Trim(repoURL, "/")
 
@@ -45,9 +44,7 @@ type statusError struct {
 
 func (e *statusError) Error() string { return "request failed: " + e.Status }
 
-// get performs a GET request, returning the open response body on 200 OK.
-// Any other status is reported as a *statusError; the body is already
-// closed in that case.
+// get returns the response body for a 200 OK, closing the body otherwise.
 func (c *client) get(ctx context.Context, url string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

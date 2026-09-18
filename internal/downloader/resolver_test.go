@@ -97,7 +97,7 @@ func newAPI(t *testing.T, configure func(*apiFixture)) (*apiFixture, *httptest.S
 	return f, srv
 }
 
-func testClient(srv *httptest.Server) Downloader {
+func testClient(srv *httptest.Server) *client {
 	return New(
 		WithHTTPClient(srv.Client()),
 		WithAPIBaseURL(srv.URL),
