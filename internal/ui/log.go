@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// consoleHandler renders slog records as compact, human-friendly lines:
+// consoleHandler renders slog records as compact lines:
 //
 //	INFO  downloading Slipstream  target=linux-amd64
 type consoleHandler struct {
@@ -69,8 +69,7 @@ func (h *consoleHandler) WithGroup(name string) slog.Handler {
 	return &consoleHandler{w: h.w, level: h.level, group: name, attrs: h.attrs}
 }
 
-// appendAttrs merges handler-level attributes with the record's own,
-// applying any group prefix.
+// appendAttrs merges handler and record attributes with the group prefix.
 func appendAttrs(h *consoleHandler, r slog.Record) []slog.Attr {
 	out := make([]slog.Attr, 0, len(h.attrs)+r.NumAttrs())
 	for _, a := range h.attrs {

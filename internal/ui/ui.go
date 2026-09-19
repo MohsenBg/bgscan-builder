@@ -1,5 +1,4 @@
-// Package ui provides the terminal presentation layer for the builder:
-// structured logging and progress rendering to a single output stream.
+// Package ui writes the builder's console output to a single stream.
 package ui
 
 import (
@@ -9,13 +8,11 @@ import (
 	"os"
 	"strings"
 
-	"bgscan-builder/internal/downloader"
-
 	"github.com/fatih/color"
 )
 
-// UI is the single presentation surface for the whole process. It owns the
-// logger, the progress renderer, and every pretty state transition.
+// UI writes log output and status markers to a single stream, using color
+// only when w is a real terminal.
 type UI struct {
 	w     io.Writer
 	fancy bool
@@ -24,9 +21,17 @@ type UI struct {
 	level  *slog.LevelVar
 }
 
-// New creates a UI bound to w (usually os.Stderr). When w is a real terminal
-// the UI enables progress rendering and ANSI colour; otherwise it degrades to
-// clean, log-friendly plain text (ideal for CI and pipes).
+var (
+	cCyan   = color.New(color.FgHiCyan)
+	cGreen  = color.New(color.FgHiGreen)
+	cRed    = color.New(color.FgHiRed)
+	cYellow = color.New(color.FgHiYellow)
+	cDim    = color.New(color.Faint)
+	cBold   = color.New(color.Bold)
+)
+
+// New binds a UI to w (usually os.Stderr). Non-terminal writers get plain
+// text without color, which keeps CI logs clean.
 func New(w io.Writer) *UI {
 	if w == nil {
 		w = os.Stderr
@@ -42,23 +47,11 @@ func New(w io.Writer) *UI {
 	return u
 }
 
-// Fancy reports whether the live UI (progress + colour) is enabled.
+// Fancy reports whether color output is enabled.
 func (u *UI) Fancy() bool { return u.fancy }
 
-// Logger returns the process-wide structured logger.
-func (u *UI) Logger() *slog.Logger { return u.logger }
-
-// SetLevel adjusts the minimum log level that gets emitted (e.g. Debug).
+// SetLevel adjusts the minimum log level that gets emitted.
 func (u *UI) SetLevel(l slog.Level) { u.level.Set(l) }
-
-// ProgressSink exposes the progress renderer to consumers such as the
-// downloader. It is nil when the UI runs in plain (non-terminal) mode.
-func (u *UI) ProgressSink() downloader.ProgressSink {
-	if !u.fancy {
-		return nil
-	}
-	return &progressSink{w: u.w}
-}
 
 // brandArt is the compact terminal wordmark shown at process start.
 var brandArt = []string{
@@ -70,7 +63,7 @@ var brandArt = []string{
 	" ╚═════╝  ╚═════╝    ╚══════╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═══╝",
 }
 
-// Brand renders the identity block and a quiet tagline.
+// Brand prints the startup wordmark.
 func (u *UI) Brand(version, subtitle string) {
 	u.writeLine("")
 	for _, line := range brandArt {
@@ -80,21 +73,21 @@ func (u *UI) Brand(version, subtitle string) {
 	u.writeLine("")
 }
 
-// Section opens a new stage of the flow.
+// Section starts a new stage of the output.
 func (u *UI) Section(title string) {
 	u.writeLine("")
 	u.writeLine(fmt.Sprintf("%s %s", cCyan.Sprint("→"), cBold.Sprint(title)))
 }
 
-// Row renders a dim label with a bold value in a fixed-width column.
+// Row prints a label/value line.
 func (u *UI) Row(label, value string) {
 	u.writeLine(fmt.Sprintf("   %s%s", cDim.Sprintf("%-16s", label), cBold.Sprint(value)))
 }
 
-// Muted renders a dim, secondary information line.
+// Muted prints a dim secondary line.
 func (u *UI) Muted(msg string) { u.writeLine(cDim.Sprint(msg)) }
 
-// Summary renders a terminal status table.
+// Summary prints a status table.
 func (u *UI) Summary(title string, rows []Row) {
 	if len(rows) == 0 {
 		return
@@ -124,41 +117,33 @@ func (u *UI) Summary(title string, rows []Row) {
 	u.writeLine(cDim.Sprintf("── %s", strings.Repeat("─", 4)))
 }
 
-// Row describes one summary entry.
+// Row is one Summary entry.
 type Row struct {
 	Target string
 	Status string
 	OK     bool
 }
 
-// Info logs a structured informational message.
-func (u *UI) Info(msg string, args ...any) { u.logger.Info(msg, args...) }
-
-// Debug logs a structured debug message (hidden unless verbose).
+func (u *UI) Info(msg string, args ...any)  { u.logger.Info(msg, args...) }
 func (u *UI) Debug(msg string, args ...any) { u.logger.Debug(msg, args...) }
-
-// Warn logs a structured warning message.
-func (u *UI) Warn(msg string, args ...any) { u.logger.Warn(msg, args...) }
-
-// Error logs a structured error message.
+func (u *UI) Warn(msg string, args ...any)  { u.logger.Warn(msg, args...) }
 func (u *UI) Error(msg string, args ...any) { u.logger.Error(msg, args...) }
 
-// Success renders a completed-stage marker.
+// Success prints a completed-stage marker.
 func (u *UI) Success(msg string) {
 	u.writeLine(fmt.Sprintf("%s %s", cGreen.Sprint("✓"), msg))
 }
 
-// Fail renders a generic fatal error marker and message.
+// Fail prints an error marker and message.
 func (u *UI) Fail(msg string) {
 	u.writeLine(fmt.Sprintf("%s %s", cRed.Sprint("✗"), msg))
 }
 
-// writeLine writes a single, complete log line.
 func (u *UI) writeLine(l string) {
 	_, _ = io.WriteString(u.w, l+"\n")
 }
 
-// isTerminal reports whether w is a character device (a real terminal).
+// isTerminal reports whether w is a character device.
 func isTerminal(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	if !ok {

@@ -13,9 +13,6 @@ func TestNew_PlainMode(t *testing.T) {
 	if u.Fancy() {
 		t.Fatal("expected plain mode for a non-terminal writer")
 	}
-	if u.ProgressSink() != nil {
-		t.Fatal("expected nil progress sink in plain mode")
-	}
 
 	u.Info("downloading slipstream", "target", "linux-amd64")
 	u.Success("slipstream staged")
