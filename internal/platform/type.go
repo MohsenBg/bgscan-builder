@@ -4,7 +4,7 @@ import (
 	"fmt"
 )
 
-// OS represents a strongly-typed integer enumeration for supported operating systems.
+// OS is a supported operating system.
 type OS int
 
 const (
@@ -15,7 +15,6 @@ const (
 	UnknownOS
 )
 
-// String implements the fmt.Stringer interface for standard runtime logging.
 func (o OS) String() string {
 	switch o {
 	case Linux:
@@ -31,7 +30,7 @@ func (o OS) String() string {
 	}
 }
 
-// GOOS returns the exact system identifier string expected by the go toolchain environment variable.
+// GOOS is the GOOS value for the go toolchain.
 func (o OS) GOOS() string {
 	switch o {
 	case MacOS:
@@ -41,7 +40,7 @@ func (o OS) GOOS() string {
 	}
 }
 
-// Arch represents a strongly-typed integer enumeration for supported CPU architectures.
+// Arch is a supported CPU architecture.
 type Arch int
 
 const (
@@ -52,7 +51,6 @@ const (
 	UnknownArch
 )
 
-// String implements the fmt.Stringer interface for standard runtime logging.
 func (a Arch) String() string {
 	switch a {
 	case ARM64:
@@ -68,7 +66,7 @@ func (a Arch) String() string {
 	}
 }
 
-// GOARCH returns the exact system layout string expected by the go toolchain environment variable.
+// GOARCH is the GOARCH value for the go toolchain.
 func (a Arch) GOARCH() string {
 	switch a {
 	case ARM32:
@@ -80,13 +78,12 @@ func (a Arch) GOARCH() string {
 	}
 }
 
-// Info aggregates target platform details into a single descriptive configuration unit.
+// Info is a build target.
 type Info struct {
 	OS   OS
 	Arch Arch
 }
 
-// String provides a unified string signature representation of the system runtime metrics.
 func (i Info) String() string {
 	return fmt.Sprintf("%s-%s", i.OS.String(), i.Arch.String())
 }

@@ -1,13 +1,7 @@
-// Package netutil centralises all builder networking: a DNS resolver that
-// consults the system resolver first and falls back to a configurable list of
-// public DNS servers, plus the shared HTTP client built on top of it.
-//
-// The fallback exists for environments where the system resolver is broken or
-// unavailable — notably Android/Termux, where the pure Go resolver may
-// mistakenly query [::1]:53. Every network operation the builder performs
-// (GitHub API calls, release asset, checksum and dgst downloads, git clone)
-// resolves hostnames through this package, so a single dialer covers all of
-// them and no download fails solely because of a broken system resolver.
+// Package netutil shares one HTTP client across the builder. Its transport
+// resolves through the system resolver first and public DNS servers after,
+// because the system resolver is broken in some environments
+// (notably Android/Termux querying [::1]:53).
 package netutil
 
 import (
@@ -21,8 +15,7 @@ import (
 	"time"
 )
 
-// DefaultFallbackServers lists the public DNS servers tried sequentially when
-// the system resolver fails. Entries are host:port.
+// DefaultFallbackServers is tried in order when the system resolver fails.
 var DefaultFallbackServers = []string{
 	"8.8.8.8:53",
 	"8.8.4.4:53",
@@ -36,20 +29,17 @@ const (
 	dnsDialTimeout        = 5 * time.Second
 )
 
-// Resolver resolves hostnames through the normal system resolver first and,
-// if that fails, through fallback DNS servers tried sequentially. Its
-// DialContext makes it directly usable as an http.Transport dialer.
+// Resolver tries the system resolver first, then fallback DNS servers.
+// Its DialContext plugs directly into http.Transport.
 type Resolver struct {
 	mu      sync.RWMutex
 	servers []string
 
-	// lookupSystem resolves host with the platform resolver. It is a field so
-	// tests can simulate a broken system resolver without touching the host
-	// configuration.
+	// lookupSystem is a field so tests can simulate a broken system resolver.
 	lookupSystem func(ctx context.Context, host string) ([]string, error)
 }
 
-// NewResolver returns a Resolver configured with DefaultFallbackServers.
+// NewResolver returns a Resolver using DefaultFallbackServers.
 func NewResolver() *Resolver {
 	return &Resolver{
 		servers: slices.Clone(DefaultFallbackServers),
@@ -59,9 +49,7 @@ func NewResolver() *Resolver {
 	}
 }
 
-// SetServers replaces the fallback DNS servers. Every entry must be a
-// host:port pair. The system resolver is always consulted first regardless
-// of this list.
+// SetServers replaces the fallback DNS servers (host:port entries).
 func (r *Resolver) SetServers(servers []string) error {
 	for _, server := range servers {
 		if _, _, err := net.SplitHostPort(server); err != nil {
@@ -75,16 +63,14 @@ func (r *Resolver) SetServers(servers []string) error {
 	return nil
 }
 
-// Servers returns a copy of the current fallback DNS servers.
+// Servers returns a copy of the fallback DNS servers.
 func (r *Resolver) Servers() []string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return slices.Clone(r.servers)
 }
 
-// Lookup resolves host to a list of IP addresses. The system resolver is
-// consulted first; on failure, each fallback DNS server is tried in order
-// until one resolves the host.
+// Lookup resolves host, consulting the system resolver before the fallbacks.
 func (r *Resolver) Lookup(ctx context.Context, host string) ([]string, error) {
 	if ip := parseIP(host); ip != nil {
 		return []string{host}, nil
@@ -121,8 +107,7 @@ func (r *Resolver) Lookup(ctx context.Context, host string) ([]string, error) {
 		host, sysErr, strings.Join(servers, ", "), fbErr)
 }
 
-// DialContext dials network/address, resolving hostnames through Lookup. IP
-// literal addresses are dialed directly without any resolution.
+// DialContext dials address, resolving hostnames through Lookup.
 func (r *Resolver) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
@@ -159,10 +144,9 @@ func (r *Resolver) DialContext(ctx context.Context, network, address string) (ne
 	return nil, fmt.Errorf("no usable addresses for %q over %s", address, network)
 }
 
-// lookupVia resolves host through the given DNS server. The resolver's Dial
-// function ignores the server address selected by the Go DNS client — which
-// may be an unusable default such as [::1]:53 on Android/Termux — and
-// connects to server instead.
+// lookupVia resolves host through one DNS server, dialing server directly
+// instead of the Go default (which may be unusable, e.g. [::1]:53 on
+// Android/Termux).
 func (r *Resolver) lookupVia(ctx context.Context, server, host string) ([]string, error) {
 	res := &net.Resolver{
 		PreferGo: true,
@@ -180,7 +164,7 @@ func (r *Resolver) systemLookup() func(ctx context.Context, host string) ([]stri
 	return r.lookupSystem
 }
 
-// parseIP parses s as an IP literal, tolerating an optional %zone suffix.
+// parseIP parses an IP literal, tolerating a %zone suffix.
 func parseIP(s string) net.IP {
 	if host, _, ok := strings.Cut(s, "%"); ok {
 		return net.ParseIP(host)
@@ -188,8 +172,7 @@ func parseIP(s string) net.IP {
 	return net.ParseIP(s)
 }
 
-// supportsNetwork reports whether ip can be used for the given network
-// family ("tcp", "tcp4", "tcp6", "udp", ...).
+// supportsNetwork reports whether ip fits the network family.
 func supportsNetwork(network string, ip net.IP) bool {
 	switch network {
 	case "tcp4", "udp4":

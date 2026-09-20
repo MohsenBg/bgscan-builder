@@ -1,5 +1,4 @@
-// Package platform handles system target runtime diagnostics, architecture enums,
-// token normalizations, and matrix cross-compilation configurations.
+// Package platform describes build targets and detects the host.
 package platform
 
 import (
@@ -56,6 +55,7 @@ func isAndroid() bool {
 		return false
 	}
 
+	// Android devices report GOOS=linux, so probe for Android markers.
 	if os.Getenv("TERMUX_VERSION") != "" {
 		return true
 	}
@@ -78,7 +78,7 @@ func isAndroid() bool {
 	return false
 }
 
-// ParseArch maps user-provided string labels down to standard internal Arch enums.
+// ParseArch normalizes user input ("x86_64", "armv7", ...) to an Arch.
 func ParseArch(s string) Arch {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "arm64", "aarch64", "armv8":
@@ -94,7 +94,7 @@ func ParseArch(s string) Arch {
 	}
 }
 
-// ParseOS maps user-provided string labels down to standard internal OS enums.
+// ParseOS normalizes user input ("darwin", ...) to an OS.
 func ParseOS(s string) OS {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "linux":
@@ -110,7 +110,7 @@ func ParseOS(s string) OS {
 	}
 }
 
-// Tokens generates specific variant naming markers required for match checks during asset resolution.
+// Tokens lists the name fragments identifying an arch in release filenames.
 func (a Arch) Tokens() []string {
 	switch a {
 	case ARM64:
@@ -126,7 +126,7 @@ func (a Arch) Tokens() []string {
 	}
 }
 
-// GetAllBuilds provides a comprehensive list of all verified targets supported by the orchestration engine.
+// GetAllBuilds lists every supported OS/arch target.
 func GetAllBuilds() []Info {
 	return []Info{
 		{OS: Android, Arch: ARM64},
@@ -144,7 +144,7 @@ func GetAllBuilds() []Info {
 	}
 }
 
-// GetPlatformSpecificArch queries all support paths to filter out target builds unique to a specific OS.
+// GetPlatformSpecificArch filters the build matrix to one OS.
 func GetPlatformSpecificArch(targetOS OS) []Info {
 	all := GetAllBuilds()
 	var filtered []Info
