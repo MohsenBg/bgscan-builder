@@ -10,13 +10,11 @@ import (
 	"bgscan-builder/internal/netutil"
 )
 
-// CloneProject clones a fresh copy of the bgscaner repository into destDir.
-// The clone shares the netutil HTTP client so repository fetches resolve DNS
-// with the same system-first, public-server fallback used by every other
-// download in the builder.
+// CloneProject clones bgscan into destDir, reusing the shared HTTP client
+// so the fetch benefits from the DNS fallback like every other download.
 func CloneProject(destDir string) error {
 	_, err := git.PlainClone(destDir, &git.CloneOptions{
-		URL: "https://github.com/MohsenBg/bgscaner.git",
+		URL: "https://github.com/MohsenBg/bgscan.git",
 		ClientOptions: []gitclient.Option{
 			gitclient.WithHTTPClient(netutil.DefaultHTTPClient()),
 		},

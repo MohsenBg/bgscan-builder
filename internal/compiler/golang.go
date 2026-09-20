@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// checkGoVersion executes 'go version' to check if Go is installed,
-// returning a stripped version string (e.g. "1.27.0") or an error.
+// checkGoVersion returns the installed Go version (e.g. "1.27.0").
 func checkGoVersion() (string, error) {
 	_, err := exec.LookPath("go")
 	if err != nil {
@@ -35,8 +34,7 @@ func checkGoVersion() (string, error) {
 	return "", fmt.Errorf("unexpected go version output format: %q", output)
 }
 
-// isGoVersionSupported compares the installed version against a minimum required
-// version slice-by-slice as integers to verify if it is supported.
+// isGoVersionSupported compares dotted versions part by part.
 func isGoVersionSupported(installedStr, minRequiredStr string) bool {
 	installedParts := strings.Split(installedStr, ".")
 	requiredParts := strings.Split(minRequiredStr, ".")
@@ -72,8 +70,7 @@ func isGoVersionSupported(installedStr, minRequiredStr string) bool {
 	return true
 }
 
-// checkGoMod verifies that go.mod exists and its module path matches
-// one of the expected values.
+// checkGoMod verifies go.mod in srcDir declares one of the expected modules.
 func checkGoMod(srcDir string, expectedModules ...string) error {
 	file, err := os.Open(filepath.Join(srcDir, "go.mod"))
 	if err != nil {

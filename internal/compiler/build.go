@@ -11,14 +11,13 @@ import (
 	"bgscan-builder/internal/platform"
 )
 
-// MinGoVersion defines the minimum toolchain version required to execute builds.
+// MinGoVersion is the minimum Go toolchain required to build targets.
 const MinGoVersion = "1.27.0"
 
-// compiler implements the Compiler interface.
 type compiler struct{}
 
-// Build compiles bgscan for the requested target platform and stages the
-// resulting binaries and configurations into the destination directory.
+// Build cross-compiles bgscan for target and stages the output in dest.
+// An empty projectDir clones bgscan into a temporary workspace.
 func (c *compiler) Build(target platform.Info, dest, projectDir, ndkDir, version string) error {
 	goVersion, err := checkGoVersion()
 	if err != nil {
@@ -108,7 +107,6 @@ func (c *compiler) Build(target platform.Info, dest, projectDir, ndkDir, version
 	return nil
 }
 
-// trimOutput condenses captured subprocess output for inclusion in errors.
 func trimOutput(buf *bytes.Buffer) string {
 	if buf == nil {
 		return ""
@@ -154,7 +152,7 @@ func moveArtifact(src, dst string) error {
 	if err := os.Rename(src, dst); err == nil {
 		return nil
 	}
-
+	// Rename fails across filesystems; fall back to copy.
 	if err := copyFile(src, dst); err != nil {
 		return fmt.Errorf("move artifact: %w", err)
 	}

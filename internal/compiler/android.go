@@ -1,32 +1,32 @@
 package compiler
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 )
 
-// GetNDKPath resolves the root location of the Android NDK by inspecting the provided
-// path parameter, falling back to the NDK_DIR environment variable if empty.
+// GetNDKPath resolves the Android NDK root from ndkDir or the NDK_DIR env var.
 func GetNDKPath(ndkDir string) (string, error) {
 	if ndkDir == "" {
 		ndkDir = os.Getenv("NDK_DIR")
 	}
 
 	if ndkDir == "" {
-		return "", fmt.Errorf("missing required Android NDK path; please pass it via CLI flag or export NDK_DIR")
+		return "", fmt.Errorf("missing Android NDK path: pass -ndk-dir or export NDK_DIR")
 	}
 
-	if _, err := os.Stat(ndkDir); os.IsNotExist(err) {
-		return "", fmt.Errorf("the resolved Android NDK path %q does not exist", ndkDir)
+	if _, err := os.Stat(ndkDir); errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("error Android NDK path %q does not exist", ndkDir)
 	}
 
 	return ndkDir, nil
 }
 
-// GetAndroidCompilerPath resolves and validates the absolute path to the prebuilt
-// LLVM Clang toolchain binary matching the specified host OS and target architecture matrix.
+// GetAndroidCompilerPath locates the NDK's prebuilt Clang binary for the
+// target arch. apiLevel is the Android API level (e.g. 21).
 func GetAndroidCompilerPath(ndkDir string, arch string, apiLevel int) (string, error) {
 	var hostTag string
 	var ext string
@@ -61,8 +61,8 @@ func GetAndroidCompilerPath(ndkDir string, arch string, apiLevel int) (string, e
 
 	compilerPath := filepath.Join(ndkDir, "toolchains", "llvm", "prebuilt", hostTag, "bin", binaryName)
 
-	if _, err := os.Stat(compilerPath); os.IsNotExist(err) {
-		return "", fmt.Errorf("android compiler binary not found at path: %s", compilerPath)
+	if _, err := os.Stat(compilerPath); errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("android compiler not found at %s", compilerPath)
 	}
 
 	return compilerPath, nil

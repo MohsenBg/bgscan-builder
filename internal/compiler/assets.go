@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// prepareProjectFiles copies project configuration and metadata into a build workspace.
+// prepareProjectFiles copies ips configs and metadata into the build workspace.
 func (c *compiler) prepareProjectFiles(srcProjectDir, destRootDir string) error {
 	if err := copyDefaultFiles(
 		filepath.Join(srcProjectDir, "ips"),
@@ -35,7 +35,7 @@ func (c *compiler) PrepareDevProjectFiles(projectDir string) error {
 	return nil
 }
 
-// copyAssets copies the assets directory into the destination workspace.
+// copyAssets mirrors the assets directory into the build workspace.
 func (c *compiler) copyAssets(srcProjectDir, destRootDir string) error {
 	srcAssets := filepath.Join(srcProjectDir, "assets")
 	destAssets := filepath.Join(destRootDir, "assets")
@@ -67,8 +67,8 @@ func (c *compiler) copyAssets(srcProjectDir, destRootDir string) error {
 	)
 }
 
-// copyDefaultFiles copies files from srcDir while removing the .default suffix.
-// Existing files are preserved when skipExisting is true.
+// copyDefaultFiles copies srcDir entries stripping the .default suffix.
+// Existing files are kept when skipExisting is true.
 func copyDefaultFiles(srcDir, destDir string, skipExisting bool) error {
 	entries, err := os.ReadDir(srcDir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -109,7 +109,7 @@ func copyDefaultFiles(srcDir, destDir string, skipExisting bool) error {
 	return nil
 }
 
-// copyMetadata copies common project metadata files.
+// copyMetadata copies LICENSE and README when present.
 func copyMetadata(srcDir, destDir string) error {
 	for _, name := range []string{
 		"LICENSE",
@@ -129,7 +129,6 @@ func copyMetadata(srcDir, destDir string) error {
 	return nil
 }
 
-// copyFile copies a file without modification.
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
