@@ -9,14 +9,16 @@ import (
 	"strings"
 )
 
-// prepareProjectFiles copies ips configs and metadata into the build workspace.
+const targets = "targets"
+
+// prepareProjectFiles copies target defaults and metadata into the build workspace.
 func (c *compiler) prepareProjectFiles(srcProjectDir, destRootDir string) error {
 	if err := copyDefaultFiles(
-		filepath.Join(srcProjectDir, "ips"),
-		filepath.Join(destRootDir, "ips"),
+		filepath.Join(srcProjectDir, targets),
+		filepath.Join(destRootDir, targets),
 		false,
 	); err != nil {
-		return fmt.Errorf("copy ips: %w", err)
+		return fmt.Errorf("copy targets: %w", err)
 	}
 
 	return copyMetadata(srcProjectDir, destRootDir)
@@ -25,11 +27,11 @@ func (c *compiler) prepareProjectFiles(srcProjectDir, destRootDir string) error 
 // PrepareDevProjectFiles creates missing files from *.default templates.
 func (c *compiler) PrepareDevProjectFiles(projectDir string) error {
 	if err := copyDefaultFiles(
-		filepath.Join(projectDir, "ips"),
-		filepath.Join(projectDir, "ips"),
+		filepath.Join(projectDir, targets),
+		filepath.Join(projectDir, targets),
 		true,
 	); err != nil {
-		return fmt.Errorf("copy ips: %w", err)
+		return fmt.Errorf("copy targets: %w", err)
 	}
 
 	return nil
@@ -67,8 +69,8 @@ func (c *compiler) copyAssets(srcProjectDir, destRootDir string) error {
 	)
 }
 
-// copyDefaultFiles copies srcDir entries stripping the .default suffix.
-// Existing files are kept when skipExisting is true.
+// copyDefaultFiles copies srcDir entries recursively, stripping the .default
+// suffix from files. Existing files are kept when skipExisting is true.
 func copyDefaultFiles(srcDir, destDir string, skipExisting bool) error {
 	entries, err := os.ReadDir(srcDir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -83,11 +85,18 @@ func copyDefaultFiles(srcDir, destDir string, skipExisting bool) error {
 	}
 
 	for _, entry := range entries {
+		src := filepath.Join(srcDir, entry.Name())
 		if entry.IsDir() {
+			if err := copyDefaultFiles(
+				src,
+				filepath.Join(destDir, entry.Name()),
+				skipExisting,
+			); err != nil {
+				return err
+			}
 			continue
 		}
 
-		src := filepath.Join(srcDir, entry.Name())
 		dst := filepath.Join(
 			destDir,
 			strings.TrimSuffix(entry.Name(), ".default"),

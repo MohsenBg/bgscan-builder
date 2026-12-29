@@ -41,8 +41,8 @@ Subcommands: `setup-dev`, `release`.
 ### setup-dev
 
 Prepares a local development workspace for the current platform, copying
-`*.default` templates into `ips` and downloading the Slipstream shared
-library.
+`*.default` templates from `targets/ips` and `targets/domains` and downloading
+the Slipstream shared library.
 
 ```bash
 bgscan-builder setup-dev -project-dir /path/to/bgscan

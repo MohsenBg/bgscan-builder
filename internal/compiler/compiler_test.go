@@ -28,7 +28,7 @@ func TestIsGoVersionSupported(t *testing.T) {
 
 func TestCheckGoMod_Valid(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module bgscan\n\ngo 1.26\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module bgscan\n\ngo 1.26\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -39,7 +39,7 @@ func TestCheckGoMod_Valid(t *testing.T) {
 
 func TestCheckGoMod_WrongModule(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module other\n\ngo 1.26\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module other\n\ngo 1.26\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -58,7 +58,7 @@ func TestCheckGoMod_MissingFile(t *testing.T) {
 
 func TestCheckGoMod_NoModuleDecl(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("go 1.26\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("go 1.26\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -107,14 +107,30 @@ func TestGetNDKPath_Nonexistent(t *testing.T) {
 	}
 }
 
-func TestPrepareProjectFiles_CopiesIps(t *testing.T) {
+func TestPrepareProjectFiles_CopiesTargets(t *testing.T) {
 	srcDir := t.TempDir()
 	destDir := t.TempDir()
 
-	if err := os.MkdirAll(filepath.Join(srcDir, "ips"), 0755); err != nil {
+	for _, dir := range []string{
+		filepath.Join("targets", "ips"),
+		filepath.Join("targets", "domains"),
+	} {
+		if err := os.MkdirAll(filepath.Join(srcDir, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(
+		filepath.Join(srcDir, "targets", "ips", "cloudflare.csv.default"),
+		[]byte("ip data"),
+		0o644,
+	); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(srcDir, "ips", "default.txt"), []byte("ip data"), 0644); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(srcDir, "targets", "domains", "cloudflare.csv.default"),
+		[]byte("domain data"),
+		0o644,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,12 +139,59 @@ func TestPrepareProjectFiles_CopiesIps(t *testing.T) {
 		t.Fatalf("prepareProjectFiles: %v", err)
 	}
 
-	got, err := os.ReadFile(filepath.Join(destDir, "ips", "default.txt"))
+	got, err := os.ReadFile(filepath.Join(destDir, "targets", "ips", "cloudflare.csv"))
 	if err != nil {
-		t.Fatalf("read copied file: %v", err)
+		t.Fatalf("read copied IP file: %v", err)
 	}
 	if string(got) != "ip data" {
 		t.Errorf("got %q, want %q", string(got), "ip data")
+	}
+
+	got, err = os.ReadFile(filepath.Join(destDir, "targets", "domains", "cloudflare.csv"))
+	if err != nil {
+		t.Fatalf("read copied domain file: %v", err)
+	}
+	if string(got) != "domain data" {
+		t.Errorf("got %q, want %q", string(got), "domain data")
+	}
+}
+
+func TestPrepareDevProjectFiles_PreservesExisting(t *testing.T) {
+	projectDir := t.TempDir()
+
+	ipsDir := filepath.Join(projectDir, "targets", "ips")
+	if err := os.MkdirAll(ipsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ipsDir, "existing.csv"), []byte("custom"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ipsDir, "existing.csv.default"), []byte("default"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ipsDir, "new.csv.default"), []byte("new default"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	c := &compiler{}
+	if err := c.PrepareDevProjectFiles(projectDir); err != nil {
+		t.Fatalf("PrepareDevProjectFiles: %v", err)
+	}
+
+	got, err := os.ReadFile(filepath.Join(ipsDir, "existing.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "custom" {
+		t.Errorf("existing file = %q, want preserved custom content", got)
+	}
+
+	got, err = os.ReadFile(filepath.Join(ipsDir, "new.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "new default" {
+		t.Errorf("new file = %q, want %q", got, "new default")
 	}
 }
 
@@ -136,13 +199,13 @@ func TestCopyAssets(t *testing.T) {
 	srcDir := t.TempDir()
 	destDir := t.TempDir()
 
-	if err := os.MkdirAll(filepath.Join(srcDir, "assets", "sub"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(srcDir, "assets", "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(srcDir, "assets", "file.txt"), []byte("content"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(srcDir, "assets", "file.txt"), []byte("content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(srcDir, "assets", "sub", "nested.txt"), []byte("deep"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(srcDir, "assets", "sub", "nested.txt"), []byte("deep"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
